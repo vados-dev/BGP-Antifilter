@@ -12,4 +12,4 @@ if [ "${ADMIN_ENABLED:-0}" != "1" ]; then
   exec tail -f /dev/null
 fi
 
-exec python3 "$SCRIPT_DIR/admin_server.py"
+exec python3 "$SCRIPT_DIR/admin-server.py"
