@@ -151,6 +151,7 @@ Type=simple
 WorkingDirectory=$INSTALL_DIR
 EnvironmentFile=$SETTINGS
 Environment=PATH=$VENV_DIR/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+Environment=LISTS_DIR=/etc/bird/lists
 ExecStart=/bin/sh $INSTALL_DIR/scripts/$script
 Restart=on-failure
 RestartSec=10
