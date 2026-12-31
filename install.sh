@@ -12,7 +12,8 @@ INSTALL_DIR="/root/.local/bgp-antifilter"
 VENV_DIR="$INSTALL_DIR/venv"
 CFG_DIR="/etc/bird/config"
 GEN_DIR="/etc/bird/generated"
-SETTINGS="$CFG_DIR/settings.env"
+SETTINGS="/etc/bird/default.env"
+SETTINGS_ADMIN="${CFG_DIR}/settings.env"
 FRAGMENT="/etc/bird/antifilter.conf"
 
 # Переопределяются окружением при первом запуске; дальше правятся в settings.env
@@ -74,11 +75,9 @@ mkdir -p "$INSTALL_DIR" "$CFG_DIR" "$GEN_DIR"
 rsync -a --delete "${RSYNC_EXCLUDES[@]}" "$REPO_DIR/" "$INSTALL_DIR/"
 chmod +x "$INSTALL_DIR"/scripts/*.sh
 
-# --- 1b. дефолтные листы в /etc/bird/lists (существующие не перетираем)
-LISTS_DIR=/etc/bird/lists
-mkdir -p "$LISTS_DIR"
+# --- 1b. дефолтные листы (существующие не перетираем)
 if [[ -d "$REPO_DIR/default-lists" ]]; then
-  rsync -a --ignore-existing "$REPO_DIR/default-lists/" "$LISTS_DIR/"
+  rsync -a --ignore-existing "$REPO_DIR/default-lists/" "$CFG_DIR/"
 fi
 
 # --- 2. venv + зависимости (как в Dockerfile, с хешами)
@@ -123,7 +122,6 @@ EOF
   chmod 600 "$SETTINGS"
   echo "=== ADMIN_PASSWORD: $ADMIN_PASSWORD  (сохрани, дальше только в $SETTINGS)"
 fi
-grep -q "^ADMIN_STATIC_DIR=" "$SETTINGS" 2>/dev/null || echo "ADMIN_STATIC_DIR=$INSTALL_DIR/admin-ui" >> "$SETTINGS"
 
 # --- 5. фрагмент BIRD-конфига (существующий не перезаписываем)
 if [[ ! -f "$FRAGMENT" ]]; then
@@ -149,9 +147,10 @@ Wants=network-online.target
 [Service]
 Type=simple
 WorkingDirectory=$INSTALL_DIR
+Environment=CONFIG_DIR=$CFG_DIR
 EnvironmentFile=$SETTINGS
+EnvironmentFile=-$SETTINGS_ADMIN
 Environment=PATH=$VENV_DIR/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-Environment=LISTS_DIR=/etc/bird/lists
 ExecStart=/bin/sh $INSTALL_DIR/scripts/$script
 Restart=on-failure
 RestartSec=10
