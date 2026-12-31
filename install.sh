@@ -29,11 +29,11 @@ ADMIN_PORT=${ADMIN_PORT:-8080}
 . /etc/os-release
 case "${ID:-}${ID_LIKE:-}" in
   *debian*|*ubuntu*)
-    PKG="apt"; BIRD_MAIN_CONF="/etc/bird/bird.conf"
-    PKG_INSTALL="apt-get install -y bird2"   # для bird3: подключи репо pkg.labs.nic.cz, как в deploy/Dockerfile
+    BIRD_MAIN_CONF="/etc/bird/bird.conf"
+    PKG_INSTALL="apt-get install -y bird2"   # для bird3: подключи репо pkg.labs.nic.cz
     ;;
   *fedora*|*rhel*|*centos*|*rocky*|*almalinux*)
-    PKG="dnf"; BIRD_MAIN_CONF="/etc/bird.conf"
+    BIRD_MAIN_CONF="/etc/bird.conf"
     PKG_INSTALL="dnf install -y bird"
     ;;
   *) echo "Неизвестный дистрибутив: ID=${ID:-?}"; exit 1 ;;
@@ -62,38 +62,25 @@ fi
 # --- 1. код в рантайм
 mkdir -p "$INSTALL_DIR" "$CFG_DIR" "$GEN_DIR"
 rsync -a --delete \
-  --exclude '.git' --exclude 'tests' --exclude 'docs' --exclude '.github' \
-  --exclude 'docker-compose*.yml' --exclude 'Makefile' --exclude 'README*' \
+  --exclude '.git' --exclude 'venv' \
+  --exclude 'tests' --exclude 'docs' --exclude '.github' \
+  --exclude 'docker-compose*.yml' --exclude 'Dockerfile' \
+  --exclude 'Makefile' --exclude 'README*' \
   "$REPO_DIR/" "$INSTALL_DIR/"
 
 # --- 2. venv + зависимости (как в Dockerfile, с хешами)
 [[ -x "$VENV_DIR/bin/python3" ]] || python3 -m venv "$VENV_DIR"
 REQS=()
 for f in requirements-runtime.txt requirements-dns.txt; do
-  [[ -f "$INSTALL_DIR/deploy/$f" ]] && REQS+=(-r "$INSTALL_DIR/deploy/$f")
+  [[ -f "$INSTALL_DIR/scripts/$f" ]] && REQS+=(-r "$INSTALL_DIR/scripts/$f")
 done
-"$VENV_DIR/bin/pip" install --quiet --no-cache-dir --disable-pip-version-check  --require-hashes "${REQS[@]}"
-#"$VENV_DIR/bin/pip" install --quiet --no-cache-dir --require-hashes "${REQS[@]}"
+"$VENV_DIR/bin/pip" install --quiet --no-cache-dir --disable-pip-version-check \
+  --require-hashes "${REQS[@]}"
 
-# --- 3. патч установленных копий под bare metal (репа остаётся чистой)
-cd "$INSTALL_DIR"
-sed -i "s|^\. /lib\.sh|. $INSTALL_DIR/deploy/lib.sh|" deploy/run-scheduler.sh deploy/run-admin.sh
-sed -i "s|exec python3 /admin-server.py|exec $VENV_DIR/bin/python3 $INSTALL_DIR/scripts/admin_server.py|" deploy/run-admin.sh
-sed -i -e "s|/update-routes\.py|$INSTALL_DIR/scripts/update-routes.py|g" \
-       -e "s|/generate-routes\.py|$INSTALL_DIR/scripts/generate-routes.py|g" \
-       -e "s|/check-ip\.py|$INSTALL_DIR/scripts/check-ip.py|g" deploy/lib.sh
-
-# --- 3b. флаг startup-refresh (в докере его создаёт container-start.sh;
-#      без него run-scheduler.sh пропускает начальное обновление)
-FLAG_PATH=$(sed -n 's/.*STARTUP_REFRESH_FLAG:-\([^}"'"'"']*\).*/\1/p' \
-  deploy/run-scheduler.sh | head -1)
-if [[ -z "$FLAG_PATH" ]]; then
-  FLAG_PATH="/tmp/bgp-antifilter-refresh.flag"
-fi
-FLAG_DIR=$(dirname "$FLAG_PATH")
-mkdir -p "$FLAG_DIR"
-touch "$FLAG_PATH"
-echo "startup-refresh flag: $FLAG_PATH"
+# --- 3b. флаг startup-refresh (путь из lib.sh: $STATE_DIR/startup-refresh-needed)
+mkdir -p /run/bgp-antifilter
+touch /run/bgp-antifilter/startup-refresh-needed
+echo "startup-refresh flag: /run/bgp-antifilter/startup-refresh-needed"
 
 # --- 4. settings.env (существующий не перезаписываем)
 if [[ ! -f "$SETTINGS" ]]; then
@@ -151,7 +138,7 @@ WorkingDirectory=$INSTALL_DIR
 EnvironmentFile=$SETTINGS
 Environment=PATH=$VENV_DIR/bin:/usr/local/bin:/usr/bin:/bin
 Environment=PYTHONPATH=$INSTALL_DIR
-ExecStart=/bin/sh $INSTALL_DIR/deploy/$script
+ExecStart=/bin/sh $INSTALL_DIR/scripts/$script
 Restart=on-failure
 RestartSec=10
 
@@ -171,4 +158,4 @@ echo "2) В свой экспортный фильтр BGP-сессии:"
 echo '   if (proto = "static_antifilter") then { bgp_community.add((65432, 500)); accept; }'
 echo "3) bird -p -c $BIRD_MAIN_CONF && birdc configure"
 echo "4) systemctl enable --now bgp-antifilter-scheduler bgp-antifilter-admin"
-echo "5) Проверка: birdc show protocols; birdc show route export mikrotik"
+echo "5) Проверка: birdc show protocols; birdc show route export to_mikrot"

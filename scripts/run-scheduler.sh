@@ -1,8 +1,10 @@
 #!/bin/sh
+
 set -eu
 
-# shellcheck source=deploy/lib.sh
-. /opt/BGP-Antifilter.centos-metal/deploy/lib.sh
+SCRIPT_DIR="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+# shellcheck source=lib.sh
+. "$SCRIPT_DIR/lib.sh"
 start_log_stream "scheduler"
 load_settings_env
 export_runtime_env

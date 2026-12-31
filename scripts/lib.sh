@@ -1,5 +1,25 @@
 #!/bin/sh
 
+# --- саморезолв путей: работает и из репы, и из /root/.local/bgp-antifilter
+SCRIPT_DIR="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+APP_ROOT="$(dirname "$SCRIPT_DIR")"
+if   [ -d "$APP_ROOT/bgp_antifilter" ];      then PKG_ROOT="$APP_ROOT"
+elif [ -d "$APP_ROOT/src/bgp_antifilter" ];  then PKG_ROOT="$APP_ROOT/src"
+elif [ -d "$SCRIPT_DIR/bgp_antifilter" ];    then PKG_ROOT="$SCRIPT_DIR"
+else
+  echo "lib.sh: package bgp_antifilter not found (looked in $APP_ROOT, $APP_ROOT/src, $SCRIPT_DIR)" >&2
+  return 1 2>/dev/null || exit 1
+fi
+export PYTHONPATH="${PKG_ROOT}${PYTHONPATH:+:$PYTHONPATH}"
+
+RELOAD_ROUTES="${RELOAD_ROUTES:-}"
+if [ -z "$RELOAD_ROUTES" ]; then
+  for _cand in "$APP_ROOT/reload-routes.sh" "$SCRIPT_DIR/reload-routes.sh"; do
+    if [ -f "$_cand" ]; then RELOAD_ROUTES="$_cand"; break; fi
+  done
+fi
+
+
 CONFIG_DIR="${CONFIG_DIR:-/etc/bird/config}"
 GENERATED_DIR="${GENERATED_DIR:-/etc/bird/generated}"
 LISTS_FILE="${LISTS_FILE:-$CONFIG_DIR/lists.txt}"
@@ -92,7 +112,11 @@ update_routes() {
 
   if [ "$apply" = "apply" ]; then
     update_message="$(python3 -m bgp_antifilter.route_runtime update-message "$reason")"
-    ROUTE_UPDATE_REASON="$reason" ROUTE_UPDATE_MESSAGE="$update_message" /reload-routes.sh
+    if [ -z "$RELOAD_ROUTES" ] || [ ! -f "$RELOAD_ROUTES" ]; then
+      echo "reload-routes.sh not found (looked in $APP_ROOT and $SCRIPT_DIR)" >&2
+      return 1
+    fi
+    ROUTE_UPDATE_REASON="$reason" ROUTE_UPDATE_MESSAGE="$update_message" "$RELOAD_ROUTES"
     return $?
   fi
 

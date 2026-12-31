@@ -1,8 +1,10 @@
 #!/bin/sh
+
 set -eu
 
-# shellcheck source=deploy/lib.sh
-. /opt/BGP-Antifilter.centos-metal/deploy/lib.sh
+SCRIPT_DIR="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+# shellcheck source=lib.sh
+. "$SCRIPT_DIR/lib.sh"
 start_log_stream "admin"
 
 if [ "${ADMIN_ENABLED:-0}" != "1" ]; then
@@ -10,4 +12,4 @@ if [ "${ADMIN_ENABLED:-0}" != "1" ]; then
   exec tail -f /dev/null
 fi
 
-exec /opt/bgp-antifilter-venv/bin/python3 /opt/BGP-Antifilter.centos-metal/scripts/admin_server.py
+exec python3 "$SCRIPT_DIR/admin_server.py"
