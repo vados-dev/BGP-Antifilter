@@ -2,7 +2,7 @@
 set -eu
 
 # shellcheck source=deploy/lib.sh
-. /lib.sh
+. /opt/BGP-Antifilter.centos-metal/deploy/lib.sh
 start_log_stream "scheduler"
 load_settings_env
 export_runtime_env
