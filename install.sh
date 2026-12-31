@@ -70,9 +70,10 @@ rsync -a --delete \
 [[ -x "$VENV_DIR/bin/python3" ]] || python3 -m venv "$VENV_DIR"
 REQS=()
 for f in requirements-runtime.txt requirements-dns.txt; do
-  [[ -f "$INSTALL_DIR/deploy/$f" ]] && REQS+=("$INSTALL_DIR/deploy/$f")
+  [[ -f "$INSTALL_DIR/deploy/$f" ]] && REQS+=(-r "$INSTALL_DIR/deploy/$f")
 done
-"$VENV_DIR/bin/pip" install --quiet --no-cache-dir --require-hashes -r "${REQS[@]}"
+"$VENV_DIR/bin/pip" install --quiet --no-cache-dir --disable-pip-version-check  --require-hashes "${REQS[@]}"
+#"$VENV_DIR/bin/pip" install --quiet --no-cache-dir --require-hashes "${REQS[@]}"
 
 # --- 3. патч установленных копий под bare metal (репа остаётся чистой)
 cd "$INSTALL_DIR"
@@ -81,6 +82,18 @@ sed -i "s|exec python3 /admin-server.py|exec $VENV_DIR/bin/python3 $INSTALL_DIR/
 sed -i -e "s|/update-routes\.py|$INSTALL_DIR/scripts/update-routes.py|g" \
        -e "s|/generate-routes\.py|$INSTALL_DIR/scripts/generate-routes.py|g" \
        -e "s|/check-ip\.py|$INSTALL_DIR/scripts/check-ip.py|g" deploy/lib.sh
+
+# --- 3b. флаг startup-refresh (в докере его создаёт container-start.sh;
+#      без него run-scheduler.sh пропускает начальное обновление)
+FLAG_PATH=$(sed -n 's/.*STARTUP_REFRESH_FLAG:-\([^}"'"'"']*\).*/\1/p' \
+  deploy/run-scheduler.sh | head -1)
+if [[ -z "$FLAG_PATH" ]]; then
+  FLAG_PATH="/tmp/bgp-antifilter-refresh.flag"
+fi
+FLAG_DIR=$(dirname "$FLAG_PATH")
+mkdir -p "$FLAG_DIR"
+touch "$FLAG_PATH"
+echo "startup-refresh flag: $FLAG_PATH"
 
 # --- 4. settings.env (существующий не перезаписываем)
 if [[ ! -f "$SETTINGS" ]]; then
