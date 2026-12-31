@@ -31,6 +31,11 @@ EXCLUDE_DOMAINS_FILE="${EXCLUDE_DOMAINS_FILE:-$LISTS_DIR/exclude-domains.txt}"  
 INCLUDE_GOOGLE_RANGES="${INCLUDE_GOOGLE_RANGES:-1}"
 UPDATE_INTERVAL="${UPDATE_INTERVAL:-1800}"
 CACHE_MAX_AGE="${CACHE_MAX_AGE:-604800}"
+# <<< экспорт листовых путей: раннеры (run-admin.sh, run-scheduler.sh) не зовут prepare_user_config/export_runtime_env,
+# поэтому питон должен получить эти переменные из окружения сразу
+export LISTS_DIR LISTS_FILE DOMAIN_LIST_URLS_FILE INCLUDE_ASNS_FILE \
+       INCLUDE_COUNTRIES_FILE INCLUDE_DOMAINS_FILE EXCLUDE_DOMAINS_FILE \
+       CONFIG_DIR
 # Keep the container's base values when saved collection overrides are removed.
 BGP_BASE_DNS_WORKERS="${BGP_BASE_DNS_WORKERS:-${DNS_WORKERS:-16}}"
 BGP_BASE_DNS_QPS="${BGP_BASE_DNS_QPS:-${DNS_QPS:-50}}"
