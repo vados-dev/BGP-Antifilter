@@ -67,6 +67,7 @@ rsync -a --delete \
   --exclude 'docker-compose*.yml' --exclude 'Dockerfile' \
   --exclude 'Makefile' --exclude 'README*' \
   "$REPO_DIR/" "$INSTALL_DIR/"
+chmod +x "$INSTALL_DIR"/scripts/*.sh
 
 # --- 2. venv + зависимости (как в Dockerfile, с хешами)
 [[ -x "$VENV_DIR/bin/python3" ]] || python3 -m venv "$VENV_DIR"
