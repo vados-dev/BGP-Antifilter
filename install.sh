@@ -18,6 +18,7 @@ FRAGMENT="/etc/bird/antifilter.conf"
 # Переопределяются окружением при первом запуске; дальше правятся в settings.env
 BIRD_IP=${BIRD_IP:-}
 PEER_IP=${PEER_IP:-}
+ROUTER_ID=${ROUTER_ID:-$BIRD_IP}
 MY_AS=${MY_AS:-64500}
 PEER_AS=${PEER_AS:-65455}
 BGP_COMMUNITY=${BGP_COMMUNITY:-65432,500}
@@ -54,20 +55,31 @@ fi
 for cmd in python3 rsync bird birdc; do
   command -v "$cmd" >/dev/null || { echo "Нет бинарника: $cmd ($PKG_INSTALL bird rsync python3-pip)"; exit 1; }
 done
-if [[ -z "$BIRD_IP" || -z "$PEER_IP" ]] && [[ ! -f "$SETTINGS" ]]; then
-  echo "Задай адреса: sudo BIRD_IP=<мой-ip> PEER_IP=<ip-маршрутизатора> $0"
+if [[ -z "$BIRD_IP" || -z "$PEER_IP" || -z "$ROUTER_ID" ]] && [[ ! -f "$SETTINGS" ]]; then
+  echo "Задай адреса: sudo BIRD_IP=<мой-ip> PEER_IP=<ip-маршрутизатора> ROUTER_ID=<id-bird-хоста (обычно мой-ip) > $0"
   exit 1
 fi
 
-# --- 1. код в рантайм
+# --- 1. код в рантайм: полезный минимум, без репо-мусора
+EXCLUDES=(
+  '.git'                'venv'             'tests'           'docs'
+  '.github'             'docker-compose*.yml' 'Dockerfile'   'Makefile'
+  'CHANGELOG.md'        'CODE_OF_CONDUCT.md'  'CONTRIBUTING.md' 'SECURITY.md'
+  'AGENTS.md'           '.env.example'     '.gitattributes'  '.gitignore'
+  'default-lists'
+)
+RSYNC_EXCLUDES=()
+for e in "${EXCLUDES[@]}"; do RSYNC_EXCLUDES+=(--exclude "$e"); done
 mkdir -p "$INSTALL_DIR" "$CFG_DIR" "$GEN_DIR"
-rsync -a --delete \
-  --exclude '.git' --exclude 'venv' \
-  --exclude 'tests' --exclude 'docs' --exclude '.github' \
-  --exclude 'docker-compose*.yml' --exclude 'Dockerfile' \
-  --exclude 'Makefile' --exclude 'README*' \
-  "$REPO_DIR/" "$INSTALL_DIR/"
+rsync -a --delete "${RSYNC_EXCLUDES[@]}" "$REPO_DIR/" "$INSTALL_DIR/"
 chmod +x "$INSTALL_DIR"/scripts/*.sh
+
+# --- 1b. дефолтные листы в /etc/bird/lists (существующие не перетираем)
+LISTS_DIR=/etc/bird/lists
+mkdir -p "$LISTS_DIR"
+if [[ -d "$REPO_DIR/default-lists" ]]; then
+  rsync -a --ignore-existing "$REPO_DIR/default-lists/" "$LISTS_DIR/"
+fi
 
 # --- 2. venv + зависимости (как в Dockerfile, с хешами)
 [[ -x "$VENV_DIR/bin/python3" ]] || python3 -m venv "$VENV_DIR"
@@ -111,6 +123,7 @@ EOF
   chmod 600 "$SETTINGS"
   echo "=== ADMIN_PASSWORD: $ADMIN_PASSWORD  (сохрани, дальше только в $SETTINGS)"
 fi
+grep -q "^ADMIN_STATIC_DIR=" "$SETTINGS" 2>/dev/null || echo "ADMIN_STATIC_DIR=$INSTALL_DIR/admin-ui" >> "$SETTINGS"
 
 # --- 5. фрагмент BIRD-конфига (существующий не перезаписываем)
 if [[ ! -f "$FRAGMENT" ]]; then

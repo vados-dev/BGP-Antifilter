@@ -21,13 +21,13 @@ fi
 
 
 CONFIG_DIR="${CONFIG_DIR:-/etc/bird/config}"
-GENERATED_DIR="${GENERATED_DIR:-/etc/bird/generated}"
-LISTS_FILE="${LISTS_FILE:-$CONFIG_DIR/lists.txt}"
-DOMAIN_LIST_URLS_FILE="${DOMAIN_LIST_URLS_FILE:-$CONFIG_DIR/domain-list-urls.txt}"
-INCLUDE_ASNS_FILE="${INCLUDE_ASNS_FILE:-$CONFIG_DIR/include-asns.txt}"
-INCLUDE_COUNTRIES_FILE="${INCLUDE_COUNTRIES_FILE:-$CONFIG_DIR/include-countries.txt}"
-INCLUDE_DOMAINS_FILE="${INCLUDE_DOMAINS_FILE:-$CONFIG_DIR/include-domains.txt}"
-EXCLUDE_DOMAINS_FILE="${EXCLUDE_DOMAINS_FILE:-$CONFIG_DIR/exclude-domains.txt}"
+LISTS_DIR="${LISTS_DIR:-$CONFIG_DIR}"                                            # <<<
+LISTS_FILE="${LISTS_FILE:-$LISTS_DIR/lists.txt}"                                 # <<<
+DOMAIN_LIST_URLS_FILE="${DOMAIN_LIST_URLS_FILE:-$LISTS_DIR/domain-list-urls.txt}"    # <<<
+INCLUDE_ASNS_FILE="${INCLUDE_ASNS_FILE:-$LISTS_DIR/include-asns.txt}"            # <<<
+INCLUDE_COUNTRIES_FILE="${INCLUDE_COUNTRIES_FILE:-$LISTS_DIR/include-countries.txt}" # <<<
+INCLUDE_DOMAINS_FILE="${INCLUDE_DOMAINS_FILE:-$LISTS_DIR/include-domains.txt}"   # <<<
+EXCLUDE_DOMAINS_FILE="${EXCLUDE_DOMAINS_FILE:-$LISTS_DIR/exclude-domains.txt}"   # <<<
 INCLUDE_GOOGLE_RANGES="${INCLUDE_GOOGLE_RANGES:-1}"
 UPDATE_INTERVAL="${UPDATE_INTERVAL:-1800}"
 CACHE_MAX_AGE="${CACHE_MAX_AGE:-604800}"
@@ -64,6 +64,12 @@ LIST_BACKUP_DIR="${LIST_BACKUP_DIR:-$(dirname "$SETTINGS_FILE")/list-backups}"
 ADMIN_ENABLED="${ADMIN_ENABLED:-0}"
 ADMIN_PORT="${ADMIN_PORT:-8080}"
 ADMIN_PASSWORD="${ADMIN_PASSWORD:-}"
+# Статика админки: экспортируем, только если каталог реально лежит в APP_ROOT
+# (в докере морда может собираться иначе — там ничего не меняется)     # <<<
+if [ -d "$APP_ROOT/admin-ui" ]; then                                   # <<<
+  ADMIN_STATIC_DIR="${ADMIN_STATIC_DIR:-$APP_ROOT/admin-ui}"           # <<<
+  export ADMIN_STATIC_DIR                                              # <<<
+fi                                                                     # <<<
 DEFAULT_CONFIG_DIR="${DEFAULT_CONFIG_DIR:-/defaults-config}"
 STATE_DIR="${STATE_DIR:-/run/bgp-antifilter}"
 STARTUP_REFRESH_FLAG="${STATE_DIR}/startup-refresh-needed"
@@ -71,6 +77,7 @@ export STARTUP_REFRESH_FLAG
 
 prepare_user_config() {
   export CONFIG_DIR GENERATED_DIR DEFAULT_CONFIG_DIR SETTINGS_FILE SETTINGS_ENV_FILE LIST_BACKUP_DIR
+  export LISTS_DIR                                                                     # <<<
   export LISTS_FILE DOMAIN_LIST_URLS_FILE INCLUDE_ASNS_FILE INCLUDE_COUNTRIES_FILE INCLUDE_DOMAINS_FILE EXCLUDE_DOMAINS_FILE
   python3 -m bgp_antifilter.config_migration
 }
@@ -164,6 +171,7 @@ prepare_runtime_files() {
 
 export_runtime_env() {
   export CONFIG_DIR GENERATED_DIR SETTINGS_FILE LIST_BACKUP_DIR
+  export LISTS_DIR                                                                     # <<<
   export LISTS_FILE DOMAIN_LIST_URLS_FILE INCLUDE_ASNS_FILE INCLUDE_COUNTRIES_FILE INCLUDE_DOMAINS_FILE EXCLUDE_DOMAINS_FILE
   export INCLUDE_GOOGLE_RANGES CACHE_DIR CACHE_MAX_AGE STATUS_FILE METRICS_FILE RUNTIME_FILE NETWORK_STATUS_FILE SETTINGS_ENV_FILE
   export ROUTES_FILE="$ROUTES"
